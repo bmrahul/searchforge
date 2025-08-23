@@ -1,0 +1,44 @@
+﻿@page "/storage"
+@inject SearchForge.Service.Implementation.AzureBlobStorageService AzureBlobStorageService
+@attribute [StreamRendering]
+
+<PageTitle>Storage</PageTitle>
+
+<p>List of Files in storage</p>
+
+@if (blobFileNames == null)
+{
+    <p><em>Loading...</em></p>
+}
+else
+{
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Date</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var forecast in blobFileNames)
+            {
+                <tr>
+                    <td>@forecast</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<string> blobFileNames;
+
+    private void LoadData()
+    {
+        blobFileNames = AzureBlobStorageService.GetBlobFileNames();
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        this.LoadData();
+    }
+}

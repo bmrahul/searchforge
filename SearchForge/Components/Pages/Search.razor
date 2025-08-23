@@ -1,0 +1,124 @@
+﻿@page "/search"
+@using SearchForge.Models
+@inject SearchForge.Service.Implementation.AzureAISearchService AzureAISearchService
+@inject SearchForge.Service.Implementation.AzureTableStorageService AzureTableStorageService
+@rendermode InteractiveServer
+
+<h3>Search</h3>
+
+<div class="row mb-3">
+    <div class="col-sm-3">
+        <select class="form-select" @onchange="OnSelectChange">
+            <option value="First">First</option>
+            <option value="Alirts">Alirts</option>
+        </select>
+    </div>
+    <div class="col-sm-3">
+        <select class="form-select" @bind="selectedIndex">
+            @foreach (AISearchConfig config in configs)
+            {
+                <option value="@config.Indexes">@config.Indexes</option>
+            })
+        </select>
+    </div>
+</div>
+
+<form class="row">
+    <div class="col">
+        <label for="search" class="visually-hidden">Search</label>
+        <input type="text" @bind="searchText" class="form-control" id="search" placeholder="Search file">
+    </div>
+    <div class="col-auto">
+        <button type="submit" class="btn btn-primary mb-3" @onclick="SubmitSearch">Search</button>
+    </div>
+</form>
+
+<hr />
+
+@if (!string.IsNullOrEmpty(errorMessage))
+{
+    <div class="alert alert-danger" role="alert">
+        @errorMessage
+    </div>
+}
+
+@if (isLoading)
+{
+    <p><em>Searching...</em></p>
+} 
+else if (!isLoading && result != null)
+{
+    <table class="table">
+        <thead>
+            <tr>
+                <th>File Name</th>
+                <th>Score</th>
+                <th>Content</th>
+                <th>File Path</th>
+                <th>Content Type</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var item in result)
+            {
+                <tr>
+                    <td>@item.name</td>
+                    <td>@item.score</td>
+                    <td>@item.content</td>
+                    <td>@item.url</td>
+                    <td>@item.contect_type</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private string? searchText;
+    private List<AzureCustomResult> result = new List<AzureCustomResult>();
+    private bool isLoading = false;
+    private string? errorMessage;
+    private string? selectedProduct { get; set; } = "First";
+    private string? selectedIndex;
+    private List<AISearchConfig> configs = new List<AISearchConfig>();
+
+    protected override async Task OnInitializedAsync()
+    {
+        // configs = await AzureTableStorageService.GetConfigsList(selectedProduct ?? "First");
+        try
+        {
+            configs = AzureTableStorageService.GetIndexConfig(selectedProduct ?? "First");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Error fetching configs: {ex.Message}");
+            errorMessage = "Failed to load configurations. Please try again later.";
+        }
+    }
+
+    private void OnSelectChange(ChangeEventArgs e)
+    {
+        selectedProduct = e.Value?.ToString();
+        selectedIndex = null; // Reset selected index when product changes
+        configs = AzureTableStorageService.GetIndexConfig(selectedProduct ?? "First");
+    }
+
+    private async Task SubmitSearch()
+    {
+        if (!string.IsNullOrWhiteSpace(searchText))
+        {
+            isLoading = true;
+            try
+            {
+                result = await AzureAISearchService.SearchResultByAIService(searchText);
+                isLoading = false;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error during search: {ex.Message}");
+                isLoading = false;
+                errorMessage = "An error occurred while searching. Please try again.";
+            }
+        }
+    }
+}
